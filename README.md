@@ -1,294 +1,205 @@
-# TerraWatch AI
+TerraWatch AI
+Satellite-based environmental monitoring with geospatial analysis and machine-learning land-cover data.
 
-TerraWatch AI is an environmental monitoring application for the Doomsnight 2026 Tier 2 satellite-monitoring challenge. The backend provides Earth Engine status, Sentinel-2 acquisition and environmental indices, Dynamic World land-cover summaries, and an evidence-backed change-detection response.
+TerraWatch AI helps users explore how land cover and vegetation indicators change between two observation periods. It combines Sentinel-2 satellite imagery, Dynamic World land-cover predictions, and geospatial analysis in an interactive web application.
 
-## Competition overview
 
-The React workspace lets an analyst draw a study area, compare two observation periods, inspect satellite-derived indices and Dynamic World land-cover predictions, review change evidence, and download a report. Live results come from Earth Engine. The Overview also offers an explicit **Load sample data** mode with synthetic UI test inputs; a persistent warning labels it, it never calls the analysis API or enters the saved-results store, and PDF generation is disabled for it. Sample values are not environmental measurements or evidence.
+Overview
+Urban growth, vegetation loss, and changing environmental conditions can reshape ecosystems over time. Monitoring these changes across large areas requires repeated observations, consistent analysis, and clear supporting evidence.
 
-To run a real analysis, open **Satellite explorer**, draw an AOI on the map or open **Enter coordinates or paste GeoJSON** and provide your own polygon, then choose baseline/comparison dates and modules. This accepts newline-separated `longitude, latitude` pairs, a GeoJSON Polygon/Feature, or a single-feature GeoJSON FeatureCollection. A real request requires the backend to be running and Earth Engine to be configured and authenticated; the status is shown in the header and analysis form. Sample mode only demonstrates the UI and never substitutes for live observations.
+TerraWatch AI provides a workflow for selecting an area, comparing two periods, reviewing satellite-derived indicators, and exploring possible land-cover changes. Results include source information, observation quality details, and limitations so that users can interpret the findings responsibly.
+Key capabilities
+- Area selection: Draw an area of interest on the map, enter longitude/latitude coordinates, or provide GeoJSON.
+- Satellite comparison: Retrieve Sentinel-2 observations for a baseline period and a comparison period.
+- Environmental indices: Calculate NDVI, NDBI, and NDMI from Sentinel-2 surface reflectance.
+- Land-cover analysis: Explore Dynamic World predictions across nine land-cover classes.
+- Change analysis: Compare index values, land-cover probabilities, and land-cover categories between periods.
+- Interactive maps: View satellite and analysis layers using Leaflet.
+- Evidence and quality information: Review observation dates, valid coverage, source datasets, analysis settings, and warnings.
+- PDF reports: Download a report from a saved analysis.
+- Saved analyses: Reopen a completed analysis using its analysis ID.
+How it works
+1. Choose an area. Draw a polygon or enter coordinates/GeoJSON.
+2. Choose two periods. Select non-overlapping baseline and comparison date ranges. Comparable seasonal windows are recommended.
+3. Select analysis modules. Choose environmental indices, land-cover comparison, and/or change detection.
+4. Run the analysis. FastAPI coordinates the request and Google Earth Engine processes the satellite collections.
+5. Review the results. Explore maps, charts, measured areas, evidence details, and limitations.
+6. Save or export. Retrieve a saved result or download its PDF report.
+Data sources
+Dataset	Earth Engine collection	Use in TerraWatch AI
+Sentinel-2 Surface Reflectance Harmonized	COPERNICUS/S2_SR_HARMONIZED	Multispectral imagery and environmental indices
+Dynamic World V1	GOOGLE/DYNAMICWORLD/V1	Nine-class land-cover predictions and class probabilities
+Google Earth Engine is used to access and process these datasets. It is the processing platform, not the producer of the satellite observations.
+Dynamic World classes
+Water · Trees · Grass · Flooded vegetation · Crops · Shrub and scrub · Built area · Bare ground · Snow and ice
+Analysis methods
+Sentinel-2 environmental indices
+TerraWatch AI calculates three normalized indices from Sentinel-2 surface reflectance:
+Index	Formula	Intended use
+NDVI	(B8 - B4) / (B8 + B4)	Vegetation greenness
+NDBI	(B11 - B8) / (B11 + B8)	Supporting analysis of built-up surfaces
+NDMI	(B8 - B11) / (B8 + B11)	Vegetation moisture-related indicator
+Zero-denominator pixels are masked, and source-data and Scene Classification Layer masks are preserved. The analysis uses a consistent 20 m equal-area grid for the Sentinel-2 indices so that the 10 m and 20 m bands can be compared on a common grid.
+Dynamic World land cover
+Dynamic World provides a probability for each of its nine land-cover classes at 10 m resolution. TerraWatch AI summarizes these probabilities for each selected period and derives a dominant class for map display and comparison.
 
-![TerraWatch AI overview empty state](docs/screenshots/workspace-empty-state.png)
+The project uses this existing pretrained classification product; it does not claim to have trained a new deep-learning model.
+Change detection
+The analysis compares the selected periods and can report:
+- Differences in NDVI, NDBI, NDMI, and selected Dynamic World probabilities.
+- Changes in predicted land-cover composition.
+- Possible transitions between land-cover classes.
+- Affected areas calculated using Earth Engine pixel-area measurements.
+- Evidence factors and warnings that help explain the result.
+The Dynamic World transition endpoint compares the dominant class from each period on a common valid-pixel mask and reports an 81-category transition matrix. Pixels without valid observations in both periods are excluded from the comparison.
+Interpreting results responsibly
+TerraWatch AI is an environmental monitoring and decision-support tool. Its outputs are satellite-derived measurements and model predictions—not automatic proof of environmental cause or legal conclusions.
 
-*Workspace screenshot with no analysis loaded. It is an interface capture, not satellite evidence.*
-
-![TerraWatch AI satellite explorer](docs/screenshots/satellite-explorer-empty-state.png)
-
-*Explorer screenshot showing the AOI drawing interface. No satellite analysis is loaded.*
-
-See the [application architecture](docs/architecture.md) and [competition demonstration guide](docs/competition-demo.md) for the system flow, live-data workflow, and saved-analysis replay limitations.
-
-## Requirements
-
-- Python 3.12
+Keep these points in mind when interpreting results:
+- A decline in NDVI does not by itself prove deforestation. Seasonal vegetation changes, agriculture, moisture, and other factors can affect the index.
+- A transition to the built-area class does not by itself confirm construction or illegal development. Bare soil and other surfaces can produce similar spectral responses.
+- Dynamic World class probabilities are model outputs, not validated accuracy scores for a particular study area.
+- Probability-weighted class areas are expected areas derived from model probabilities; they are different from hard classified areas.
+- Cloud filtering, valid-pixel coverage, observation count, and seasonal comparability affect the strength of an analysis.
+- The evidence-strength assessment is an ordinal summary of data availability, quality, persistence, indicator agreement, and seasonal comparability. It is not a statistical probability.
+- Satellite observations alone cannot establish that climate change caused a specific local change.
+Findings should be reviewed with suitable reference data and, where appropriate, field observations or expert assessment.
+Screenshots
+The screenshots below show the application interface. An empty-state or sample-mode screenshot is an interface example, not evidence of a completed satellite analysis.
+Application overview	Satellite explorer
+	
+Getting started
+Requirements
+- Windows, macOS, or Linux
+- Python 3.12 or a compatible Python version supported by the backend dependencies
 - Node.js and npm
-- A Google Cloud project with Earth Engine enabled and local Earth Engine authentication are required to run live satellite analyses. FastAPI startup, health checks, and automated tests do not require Earth Engine credentials.
-
-The project targets Python 3.12. If it is not installed, `python -m venv .venv` uses the active Python interpreter for local smoke testing; Python 3.12 should be used for the project’s target runtime.
-
-## Configuration
-
-From the project root, create `.env` from the example if it does not already exist:
-
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
-
-Set `EE_PROJECT_ID` to your Earth Engine-enabled Google Cloud project ID and keep `FRONTEND_ORIGIN` aligned with the frontend origin (default `http://localhost:5173`). For local development, the backend also allows the equivalent `localhost`/`127.0.0.1` loopback alias on the same port; other origins remain blocked. `MAX_AOI_AREA_SQUARE_KM` defaults to 10,000. `ANALYSIS_DATABASE_PATH` optionally changes the SQLite result-store location. The `DYNAMIC_WORLD_*` settings configure the default transition-analysis center, buffer radius, and comparison periods. `VITE_API_BASE_URL` is public frontend configuration and must not contain credentials. Earth Engine credentials are managed by the official local authentication flow; never put private credentials in `.env`, source code, or frontend configuration.
-
-The checked-in `.env.example` deliberately leaves `EE_PROJECT_ID` blank. `.env` files and local SQLite databases are ignored by Git.
-
-## Authenticate Earth Engine locally
-
-1. Enable Earth Engine for your Google Cloud project and make sure the Google account you will authenticate has access to that project.
-2. In PowerShell, from the project root, activate the backend environment and run the official Earth Engine authentication command:
-
-   ```powershell
-   cd backend
-   .\.venv\Scripts\Activate.ps1
-   earthengine authenticate
-   ```
-
-   Complete the browser sign-in as the account that will run the backend.
-3. In the root `.env` file, set `EE_PROJECT_ID` to the project ID. The project ID is configuration, not a credential.
-4. Start the backend and check `http://127.0.0.1:8000/api/v1/earth-engine/status`. The response reports availability without returning credentials or the project ID.
-
-The status check initializes the official Earth Engine Python API on first use and makes a lightweight server-side request to verify live connectivity. It does not retrieve satellite collections. Missing authentication, an inaccessible project, an Earth Engine API error, or a network failure is reported as an unavailable status; the FastAPI application and `/api/v1/health` continue to work.
-
-## Run the application locally
-
-Complete the [configuration](#configuration) and [Earth Engine authentication](#authenticate-earth-engine-locally) steps first if you want to run live satellite analyses. Keep the backend and frontend running in two separate PowerShell terminals.
-
-### Terminal 1: backend
-
-From the project root, create the virtual environment once, activate it, install the backend packages, and start FastAPI:
-
-```powershell
-cd backend
-if (-not (Test-Path .venv)) { py -3.12 -m venv .venv }
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-Activation applies only to this terminal. If PowerShell does not allow the activation script, do not change the machine's execution policy; run the virtual environment's interpreter directly from the `backend` directory instead:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-The backend loads `.env` from the project root, even though the commands above run from `backend`. Check `http://127.0.0.1:8000/api/v1/health` for service health and `http://127.0.0.1:8000/api/v1/earth-engine/status` for live Earth Engine readiness.
-
-### Terminal 2: frontend
-
-Open a second PowerShell terminal at the project root, install the npm packages, and start Vite:
-
-```powershell
-cd frontend
-npm install
-npm run dev -- --host 127.0.0.1
-```
-
-Open the frontend at `http://127.0.0.1:5173`. Its default API URL points to the backend at `http://localhost:8000/api/v1`; set `VITE_API_BASE_URL` only if your backend uses a different address.
-
-## Retrieve Sentinel-2 imagery
-
-After authenticating Earth Engine, submit a GeoJSON Polygon and two non-overlapping date periods to `POST /api/v1/satellite/sentinel-2/retrieve`:
-
-```json
-{
-  "area_of_interest": {
-    "type": "Polygon",
-    "coordinates": [[
-      [-122.5, 37.7],
-      [-122.4, 37.7],
-      [-122.4, 37.8],
-      [-122.5, 37.7]
-    ]]
-  },
-  "baseline_period": {
-    "start_date": "2022-01-01",
-    "end_date": "2022-03-31"
-  },
-  "comparison_period": {
-    "start_date": "2023-01-01",
-    "end_date": "2023-03-31"
-  },
-  "dynamic_world_quality": {
-    "max_scene_cloud_cover_percent": 35,
-    "minimum_top1_probability": 0.5
-  },
-  "change_detection": {
-    "ndvi_decline_threshold": 0.15,
-    "vegetation_probability_decline_threshold": 0.15,
-    "ndbi_increase_threshold": 0.15,
-    "built_probability_increase_threshold": 0.15,
-    "minimum_persistent_observations": 3,
-    "minimum_persistence_fraction": 0.6,
-    "minimum_valid_coverage_percent": 80
-  }
+- A Google Cloud project with Earth Engine enabled for live satellite analysis
+- Local Earth Engine authentication for the Google account that has access to that project
+The FastAPI health endpoint and automated tests can run without Earth Engine credentials. Live satellite analysis requires a correctly configured and authenticated Earth Engine project.
+1. Clone the repository
+git clone <YOUR_PUBLIC_GITHUB_REPOSITORY_URL>
+cd TerraWatch-AI
+Replace the repository URL with the actual public GitHub URL.
+2. Configure environment variables
+Create a root .env file from the example:
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
 }
-```
+Set the values required for your local setup:
+FRONTEND_ORIGIN=http://localhost:5173
+EE_PROJECT_ID=your-earth-engine-enabled-google-cloud-project-id
+MAX_AOI_AREA_SQUARE_KM=10000
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+EE_PROJECT_ID is the Google Cloud project ID, not its display name or project number. The backend reads the root .env file when started from the backend directory.
 
-Dates are inclusive. The API filters the `COPERNICUS/S2_SR_HARMONIZED` collection by AOI and dates, applies the Scene Classification Layer mask (retaining classes 4, 5, and 6), and creates a median composite for each period. It reports candidate image counts, first/last observation dates, mean scene-level cloud cover, and the share of the AOI with at least one valid observation. Empty periods and zero valid coverage are rejected; fewer than three candidate scenes or less than 80% valid coverage produce explicit warnings. These warning cutoffs are operational indicators, not confidence scores.
+Optional settings can configure the SQLite database path and the default study area and periods used by the Dynamic World transition endpoint. See .env.example for the available variables.
 
-Both composites and coverage summaries use the Earth Engine-supported SR-ORG:6974 sinusoidal equal-area grid at 20 m, matching the native scale of SCL and Sentinel-2 SWIR bands. The response identifies each composite band’s native resolution; native 10 m bands are evaluated on the common 20 m grid. RGB map tiles use B4/B3/B2. The response includes Earth Engine tile URL templates and attribution for Leaflet; request fresh URLs rather than persisting the temporary map URLs. Different calendar-season windows are allowed but are reported as not directly season-matched.
-
-## Environmental indices
-
-The Sentinel-2 retrieval response also calculates NDVI `(B8 - B4) / (B8 + B4)`, NDBI `(B11 - B8) / (B11 + B8)`, and NDMI `(B8 - B11) / (B8 + B11)` for both period composites. Reflectance bands are cast to floating point before arithmetic. Pixels with zero denominators are masked, and source/SCL masks are preserved. Index rasters, statistics, and tile maps use the same AOI and SR-ORG:6974 20 m grid, including B11-based calculations.
-
-Each period returns mean, median, minimum, maximum, valid-pixel count, an index visualization tile layer, and warnings where no index pixels are valid. Each index also includes two dated, period-midpoint summary points for downstream trend charts. They are summaries of the selected periods, not a continuous time series or trend estimate.
-
-No universal vegetation, urbanization, or moisture classification thresholds are applied. The request may optionally provide `thresholds` with `ndvi`, `ndbi`, and/or `ndmi` values in `[-1, 1]`. An explicitly supplied value produces the share of valid pixels above it for each period; that measurement is exploratory and is not a validated land-cover classification or probability. Omitted thresholds remain unset. The fixed `[-1, 1]` map display range reflects the normalized-index scale and is not a classification threshold.
-
-## Dynamic World land cover
-
-The same retrieval endpoint queries `GOOGLE/DYNAMICWORLD/V1` for the AOI and both date periods. It preserves all nine model probability bands (water, trees, grass, flooded vegetation, crops, shrub and scrub, built area, bare ground, and snow and ice) and returns their period means, probability-weighted area summaries, valid coverage, observation counts, and Leaflet tile layers for modal labels and top-class probability. Land-cover statistics use an SR-ORG:6974 10 m grid, matching Dynamic World's native pixel size; these are separate from the Sentinel-2 index grid at 20 m.
-
-Dynamic World observations are linked to `COPERNICUS/S2_HARMONIZED` scenes to apply a source-scene cloud-cover filter. `dynamic_world_quality.max_scene_cloud_cover_percent` defaults to 35%, and `minimum_top1_probability` defaults to 0.5. The latter is a configurable selection filter applied per pixel and observation, not a calibrated accuracy guarantee or universal scientific cutoff. The response echoes both settings and the SR-ORG:6974 10 m analysis grid. It reports candidate observations after scene filtering and the mean number contributing per valid pixel after the probability filter. Warnings are emitted below three candidate observations or 80% valid coverage; these are operational warning cutoffs, not validated confidence scores. Dynamic World includes its own cloud/shadow quality masking.
-
-Per-class probability-weighted area is an expected area based on the model outputs, not a hard classified area. The reported mean top-class probability is the spatial mean of the per-pixel maximum in the period-mean probability composite. Possible vegetation-to-built transitions compare the modal labels from the two periods after quality filtering; they are not proof of deforestation, illegal construction, intent, or cause. The transition list includes only non-zero measured areas. A period with no observations or no pixels meeting the configured probability filter is reported as unavailable with a warning; the service does not synthesize missing results. Dynamic World map tiles include dataset attribution and, like the Sentinel-2 tiles, are temporary Earth Engine URLs.
-
-### Pixel-level transition analysis
-
-`POST /api/v1/satellite/dynamic-world/transitions` compares the dominant class from each period's mean Dynamic World probability bands on the common valid-pixel mask. By default, the request uses the configured Hyderabad point (longitude 78.4867, latitude 17.3850), a 5,000 m geodesic buffer, and November 1–December 1, 2024 versus November 1–December 1, 2025. All defaults are environment-backed and can be overridden in `.env`; a request may instead supply a valid `area_of_interest` polygon or a `center` pair and `buffer_radius_m`, plus custom periods and quality filters.
-
-The endpoint returns an 81-cell transition matrix using `baseline_class_id * 9 + comparison_class_id`, every cell's measured area and share of common valid area, non-zero ranked transitions, priority vegetation/built/bare-ground transitions, period summaries, and tile layers for the two common-pixel class maps and categorical transition map. It also reports total study area, each period's valid area, common valid area, matrix-area total, and common valid coverage. All measured areas use `ee.Image.pixelArea()` reduced on the shared SR-ORG:6974 10 m grid. The matrix is checked for area conservation against common valid area; pixels missing from either period are excluded rather than counted as changes. Dynamic World class transitions are model-derived observations, not proof of deforestation, construction, or cause. If either period or the common valid mask is unavailable, the response marks the analysis unavailable and includes warnings rather than synthetic transitions.
-
-### Dataset attribution
-
-- **Sentinel-2 Surface Reflectance Harmonized** — European Union / ESA / Copernicus, Earth Engine asset `COPERNICUS/S2_SR_HARMONIZED`. See the [Earth Engine dataset catalog](https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED) and [Copernicus Sentinel data legal notice](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice).
-- **Dynamic World V1** — produced for the Dynamic World Project by Google in partnership with National Geographic Society and the World Resources Institute; licensed CC BY 4.0. Required attribution: “This dataset is produced for the Dynamic World Project by Google in partnership with National Geographic Society and the World Resources Institute.” See the [Earth Engine dataset catalog](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_DYNAMICWORLD_V1) and Brown et al., *Scientific Data* 9, 251 (2022), [doi:10.1038/s41597-022-01307-4](https://doi.org/10.1038/s41597-022-01307-4). Dynamic World contains modified Copernicus Sentinel data.
-- **Basemap** — © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright); attribution is displayed on the map.
-
-Google Earth Engine is the processing and delivery platform, not the producer of these source observations. Satellite map tile URLs are temporary.
-
-## Environmental change detection
-
-The retrieval response includes `change_detection`, which compares the selected Sentinel-2 composites and Dynamic World probability products. The service reuses the NDVI/NDBI formulas, reports comparison-minus-baseline changes for NDVI, NDBI, tree probability, aggregate vegetation probability, and built probability, and produces change-map tile layers. Raster area calculations and the 9×9 modal-label transition matrix use Earth Engine `pixelArea` on an SR-ORG:6974 20 m grid. Dynamic World probabilities are spatially averaged and modal labels use the mode reducer when they are brought to this shared grid for comparison with Sentinel-2 indices. Persistence support is evaluated against each comparison observation at Dynamic World's 10 m scale using 10 m baseline probability references; the support fraction is then averaged to 20 m and screened at a 50% majority threshold.
-
-The request may override the `change_detection` parameters shown above. Defaults are screening heuristics, not universal scientific thresholds:
-
-- Possible vegetation decline is screened where NDVI falls by at least 0.15 **or** Dynamic World tree/aggregate-vegetation probability falls by at least 0.15.
-- Possible persistent vegetation loss requires NDVI and Dynamic World decline to agree, plus at least three quality-filtered comparison observations at a pixel, with the decline supported by at least 60% of its valid observations.
-- Potential built-up expansion requires both NDBI and Dynamic World built probability to increase by at least 0.15. Its persistent subset additionally requires the built-probability increase to recur under the same observation-count and support-fraction rules.
-- The transition matrix compares each period’s modal Dynamic World label, reports measured hectares and square kilometres for every class pair, and highlights the five largest non-zero transitions. Vegetation-or-bare-to-built area is reported separately.
-
-These are configurable screening rules, not calibrated land-cover classifications. The response records the parameters, source observation dates/counts, mean cloud cover, valid coverage, season-window match, data sources, grid, warnings, and evidence factors. Evidence strength is an ordinal checklist of data availability, observation quality, temporal persistence, indicator agreement, and seasonal comparability—not a statistical probability. Different seasonal windows are reported as a potential confounder. “Insufficient evidence” means the configured analysis could not support a change label; absence of a label does not prove that no environmental change occurred. No result establishes deforestation, illegal construction, intent, or cause.
-
-## Analysis API
-
-The versioned API exposes:
-
-- `GET /api/v1/health` for service health.
-- `GET /api/v1/earth-engine/status` for Earth Engine readiness without returning credentials.
-- `POST /api/v1/analyses` to run a comparison and persist its result.
-- `POST /api/v1/satellite/dynamic-world/transitions` for a pixel-level 81-category Dynamic World transition comparison.
-- `GET /api/v1/analyses/{analysis_id}` to retrieve a saved result by UUID.
-- `GET /api/v1/analyses/{analysis_id}/report.pdf` to download a PDF report for a saved result.
-
-Example request:
-
-```json
-{
-  "area_of_interest": {
-    "type": "Polygon",
-    "coordinates": [[
-      [-122.5, 37.7],
-      [-122.4, 37.7],
-      [-122.4, 37.8],
-      [-122.5, 37.7]
-    ]]
-  },
-  "baseline_start_date": "2022-01-01",
-  "baseline_end_date": "2022-03-31",
-  "comparison_start_date": "2023-01-01",
-  "comparison_end_date": "2023-03-31",
-  "requested_analysis_modules": ["indices", "land_cover", "change_detection"]
-}
-```
-
-Module selection is honored: `indices`, `land_cover`, and `change_detection` computations run only when requested. Change detection internally uses Dynamic World data, but its standalone land-cover distribution is `null` unless `land_cover` was also selected. Results for unrequested modules are `null`, not zero or evidence of no change. Index thresholds, Dynamic World quality filters, and change-detection screening parameters can be supplied using the correspondingly named request fields.
-
-Request validation checks coordinate ranges, polygon topology and closure, ordered non-overlapping date periods, a non-empty unique module selection, and AOI size. The AOI limit defaults to 10,000 km² and can be set with `MAX_AOI_AREA_SQUARE_KM`; input-area screening uses a spherical surface-area approximation. Measured affected areas in analysis results continue to use Earth Engine `pixelArea` on the equal-area grid. Earth Engine work occurs during the `POST`, never at application startup. Results are saved in SQLite at `backend/data/analyses.sqlite3` by default; `ANALYSIS_DATABASE_PATH` can override the database path.
-
-The response includes the analysis UUID, selected region and periods, a spherical estimate of the AOI area, source-specific spatial resolutions, satellite quality metadata, NDVI/NDBI/NDMI results, land-cover summaries, change detections, measured areas, map tile references, evidence factors, and limitations. Affected change areas remain Earth Engine `pixelArea` measurements on the equal-area grid. Earth Engine tile URLs are temporary and can expire before a later `GET`. Validation errors return `422`, missing observations return `422`, unavailable Earth Engine access returns `503`, Earth Engine timeouts return `504`, retrieval failures return `502`, and unknown analysis IDs return `404`. The interactive OpenAPI UI is available at `/docs`.
-
-## Download environmental reports
-
-After an analysis has completed, `GET /api/v1/analyses/{analysis_id}/report.pdf` returns an attachment PDF. The report uses the saved analysis response without rerunning satellite processing. It includes the AOI and observation periods, satellite sources and quality metadata, NDVI/NDBI/NDMI summaries, Dynamic World model outputs, possible change interpretations, affected areas, evidence strength, limitations, and a UTC generation timestamp. Index and land-cover charts use only values present in the saved analysis; missing or unrequested results are identified rather than filled with zeros.
-
-The report attempts to embed a small Sentinel-2 true-color tile preview from the analysis's temporary Earth Engine map URL. If that URL has expired or is unavailable, the PDF shows the AOI boundary without a satellite basemap and labels that fallback. Map tile URLs and their temporary access tokens are not printed in the PDF. The AOI diagram is not used to calculate affected area; reported change areas remain Earth Engine pixel-area measurements on the equal-area grid. Dynamic World outputs are explicitly identified as model predictions, evidence strength is ordinal rather than a probability, and satellite observations do not establish cause.
-
-After a real analysis completes, its generated analysis ID appears in the overview; copy and retain it to reopen the saved result later. It is not required to create a new analysis. The frontend's **Environmental reports** view then offers the formatted PDF and original JSON export. PDF generation uses the saved backend analysis and is unavailable for synthetic sample mode. The PDF endpoint is documented in the FastAPI OpenAPI page at `/docs`.
-
-## Saved-analysis replay
-
-Completed real analyses are persisted in SQLite (`backend/data/analyses.sqlite3` by default). After creating an analysis while Earth Engine is available, retain the database file and analysis ID. The frontend can load that saved result later through **Load analysis by ID**; reading the saved metrics and generating its PDF do not rerun Earth Engine. This is the offline replay path for genuine analyses. No real saved satellite analysis is bundled. Temporary Earth Engine map URLs can expire, so an offline replay may show the saved metrics and evidence while satellite overlays are unavailable; the PDF then labels its AOI-outline fallback. The OpenStreetMap basemap itself requires network access.
-
-The separate website sample mode is only for checking populated layouts: its synthetic values are prominently marked, are not persisted, and cannot be used to generate a PDF report. It does not provide offline environmental results.
-
-## Competition demonstration
-
-Follow the [competition demonstration guide](docs/competition-demo.md) for an AOI/date workflow, data-quality checks, and a saved-result replay procedure. The example region and periods are candidate inputs only; imagery availability and analysis results must be confirmed at demonstration time. Do not present an analysis as successful unless Earth Engine returns observations and the response reports usable coverage.
-
-## Run the backend
-
-In PowerShell, from the project root:
-
-```powershell
+Security: Do not commit .env files, Earth Engine credentials, tokens, or private keys. VITE_API_BASE_URL is public frontend configuration and must not contain secrets.
+3. Set up and authenticate Earth Engine
+1. Register or enable Earth Engine for your Google Cloud project using the official Earth Engine registration guide.
+2. Ensure the Google account used locally has access to the selected Cloud project.
+3. Open PowerShell in the project root and authenticate with the Earth Engine Python API from the backend environment:
 cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-The health endpoint is `http://127.0.0.1:8000/api/v1/health`; interactive API documentation is at `http://127.0.0.1:8000/docs`.
-
-Run backend tests from the `backend` directory:
-
-```powershell
-python -m pytest
-```
-
-## Run the frontend
-
-In a second PowerShell terminal, from the project root:
-
-```powershell
+earthengine authenticate
+Complete the browser sign-in. If your system uses a different compatible Python version, create the virtual environment with that installed version instead of py -3.12.
+4. Confirm that the root .env contains the correct EE_PROJECT_ID.
+5. Start the backend and check the Earth Engine status endpoint, described below.
+Earth Engine is initialized lazily by the backend. The status endpoint performs a lightweight server-side request to verify connectivity; it does not retrieve satellite collections.
+4. Start the backend
+Open a PowerShell terminal:
+cd backend
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+If PowerShell activation is unavailable, run the virtual environment's interpreter directly:
+cd backend
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+Useful backend URLs:
+- Health: http://127.0.0.1:8000/api/v1/health
+- Earth Engine status: http://127.0.0.1:8000/api/v1/earth-engine/status
+- API documentation: http://127.0.0.1:8000/docs
+5. Start the frontend
+Open a second terminal from the project root:
 cd frontend
 npm install
 npm run dev
-```
+Open the local URL printed by Vite (normally http://localhost:5173).
 
-Open the URL printed by Vite (by default `http://localhost:5173`). The frontend reads the API URL from the root `.env` file. It can start without the backend, but will report the API as unavailable.
+Keep the backend and frontend running in separate terminals. If port 8000 is already in use, check whether a TerraWatch backend is already running before starting another instance.
+Running an analysis
+In the application:
+1. Open Satellite explorer.
+2. Draw an area on the map, enter longitude/latitude pairs, or paste a GeoJSON Polygon.
+3. Choose a baseline period and a later, non-overlapping comparison period.
+4. Select the analysis modules.
+5. Submit the request and review the returned results and data-quality information.
+The coordinate input accepts newline-separated longitude, latitude pairs or GeoJSON Polygon/Feature data. Polygon coordinates use the GeoJSON order: longitude first, latitude second. The default maximum area is 10,000 km² and can be changed with MAX_AOI_AREA_SQUARE_KM.
+Example API request
+The integrated analysis endpoint is POST /api/v1/analyses.
+{
+  "area_of_interest": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [78.47, 17.37],
+        [78.50, 17.37],
+        [78.50, 17.40],
+        [78.47, 17.40],
+        [78.47, 17.37]
+      ]
+    ]
+  },
+  "baseline_start_date": "2024-11-01",
+  "baseline_end_date": "2024-11-30",
+  "comparison_start_date": "2025-11-01",
+  "comparison_end_date": "2025-11-30",
+  "requested_analysis_modules": [
+    "indices",
+    "land_cover",
+    "change_detection"
+  ]
+}
+The API validates geometry, coordinate ranges, date ordering, module selection, and AOI size. Date ranges supplied to the API are inclusive; the backend handles the date filtering required by Earth Engine.
+API overview
+Method	Endpoint	Description
+GET	/api/v1/health	Check API health
+GET	/api/v1/earth-engine/status	Check Earth Engine readiness
+POST	/api/v1/analyses	Run and save an environmental comparison
+GET	/api/v1/analyses/{analysis_id}	Retrieve a saved analysis
+GET	/api/v1/analyses/{analysis_id}/report.pdf	Download a saved analysis report
+POST	/api/v1/satellite/sentinel-2/retrieve	Retrieve Sentinel-2 composites and index results
+POST	/api/v1/satellite/dynamic-world/transitions	Run the Dynamic World transition analysis
+Interactive request and response schemas are available at /docs while the backend is running.
+Reports and saved analyses
+Completed analyses are stored in SQLite. The default database location is backend/data/analyses.sqlite3; ANALYSIS_DATABASE_PATH can be used to select another location.
 
-Build the frontend with:
+Each saved analysis has an ID. Keep that ID if you want to reopen the result later. Loading a saved analysis and generating its PDF use the stored result and do not rerun the satellite processing.
 
-```powershell
-npm run build
-```
+Earth Engine map tile URLs are temporary and may expire. If a saved map layer is no longer available, the report can show the AOI outline instead. The report identifies this fallback rather than presenting it as satellite imagery.
+Sample mode
+The Overview page includes a Load sample data option to demonstrate the interface when live analysis is unavailable. Sample values are synthetic UI examples, are clearly labelled in the application, and are not environmental measurements or evidence.
 
-Run frontend tests with:
-
-```powershell
+Sample mode does not submit an analysis request, save a real analysis, or enable PDF report generation. Use a live Earth Engine analysis for genuine satellite-derived results.
+Testing
+Run backend tests from the backend directory:
+python -m pytest -q
+Run frontend checks from the frontend directory:
+npm run lint
 npm test
-```
-
-## Current scope
-
-- FastAPI application with a health endpoint and frontend-origin-restricted CORS.
-- React, TypeScript, and Vite frontend with a backend connectivity indicator.
-- Lazy Earth Engine initialization and an authenticated-service status endpoint.
-- Sentinel-2 baseline/comparison acquisition with SCL masking, coverage metadata, warnings, and Leaflet tile URLs.
-- NDVI, NDBI, and NDMI calculations with masked summaries, map layers, optional caller thresholds, and trend-ready period summaries.
-- Dynamic World baseline/comparison probability summaries, quality-filtered modal-label maps, and cautious vegetation-to-built transition measurements.
-- Integrated NDVI/NDBI and Dynamic World change screening with persistence measures, equal-area transition tables, map layers, and ordinal evidence factors.
-- Validated analysis REST endpoints with selective module execution and SQLite result retrieval.
-- Downloadable evidence-backed PDF reports generated from saved analyses, with data-derived charts and an explicit fallback when temporary map tiles are unavailable.
-#   T e r r a W a t c h - A I  
- 
+npm run build
+Unit tests mock external Earth Engine calls. A passing test suite does not replace a live integration test with an authenticated Earth Engine project and available satellite observations.
+Project documentation
+- [Application architecture](docs/architecture.md)
+- [Competition demonstration guide](docs/competition-demo.md)
+- Environment variable example
+Data attribution
+- Sentinel-2 Surface Reflectance Harmonized: Copernicus / European Space Agency. Earth Engine dataset documentation · Copernicus Sentinel Data Legal Notice.
+- Dynamic World V1: Produced for the Dynamic World Project by Google in partnership with National Geographic Society and the World Resources Institute; licensed under CC BY 4.0. Required attribution: “This dataset is produced for the Dynamic World Project by Google in partnership with National Geographic Society and the World Resources Institute.” Earth Engine dataset documentation · Brown et al. (2022), Scientific Data.
+- Map basemap: © OpenStreetMap contributors. Attribution is displayed on the map.
+Dynamic World includes modified Copernicus Sentinel data. Map tiles are delivered through Google Earth Engine and may use temporary URLs.
+License
+No license has been specified in this repository. Add a LICENSE file before describing the project as open source or permitting reuse.
