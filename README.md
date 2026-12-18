@@ -99,34 +99,42 @@ Security: Do not commit .env files, Earth Engine credentials, tokens, or private
 1. Register or enable Earth Engine for your Google Cloud project using the official Earth Engine registration guide.
 2. Ensure the Google account used locally has access to the selected Cloud project.
 3. Open PowerShell in the project root and authenticate with the Earth Engine Python API from the backend environment:
+   
 cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 earthengine authenticate
+
 Complete the browser sign-in. If your system uses a different compatible Python version, create the virtual environment with that installed version instead of py -3.12.
-4. Confirm that the root .env contains the correct EE_PROJECT_ID.
-5. Start the backend and check the Earth Engine status endpoint, described below.
+5. Confirm that the root .env contains the correct EE_PROJECT_ID.
+6. Start the backend and check the Earth Engine status endpoint, described below.
 Earth Engine is initialized lazily by the backend. The status endpoint performs a lightweight server-side request to verify connectivity; it does not retrieve satellite collections.
 4. Start the backend
 Open a PowerShell terminal:
+
 cd backend
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
 If PowerShell activation is unavailable, run the virtual environment's interpreter directly:
+
 cd backend
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
 Useful backend URLs:
 - Health: http://127.0.0.1:8000/api/v1/health
 - Earth Engine status: http://127.0.0.1:8000/api/v1/earth-engine/status
 - API documentation: http://127.0.0.1:8000/docs
 5. Start the frontend
 Open a second terminal from the project root:
+
 cd frontend
 npm install
 npm run dev
+
 Open the local URL printed by Vite (normally http://localhost:5173).
 
 Keep the backend and frontend running in separate terminals. If port 8000 is already in use, check whether a TerraWatch backend is already running before starting another instance.
